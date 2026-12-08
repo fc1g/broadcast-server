@@ -1,9 +1,16 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/fc1g/broadcast-server/internal/config"
+	"github.com/fc1g/broadcast-server/internal/server"
 )
 
 const (
@@ -29,13 +36,26 @@ func run(args []string) error {
 		return errUsage
 	}
 
+	if args[0] != cmdStart && args[0] != cmdConnect {
+		return errUsage
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	switch args[0] {
 	case cmdStart:
-		fmt.Println(cmdStart)
+		if err := server.Run(ctx, cfg); err != nil {
+			return fmt.Errorf("start server: %w", err)
+		}
+		log.Println("Server stopped")
 	case cmdConnect:
 		fmt.Println(cmdConnect)
-	default:
-		return errUsage
 	}
 
 	return nil
